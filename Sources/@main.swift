@@ -29,18 +29,18 @@ struct Main : AsyncParsableCommand {
 	func run() async throws {
 		let logger = logger(verbose ? .debug : .notice)
 		
-		/* Retrieve the Slack token first. */
-		let slackToken = try slackToken ?? ProcessInfo.processInfo.environment["AMTS_SLACK_TOKEN"] ?? { () -> String? in
+		/* Retrieve the Slack tokens first (one per workspace). */
+		let slackTokens = try (slackToken ?? ProcessInfo.processInfo.environment["AMTS_SLACK_TOKEN"]).map{ [$0] } ?? { () -> [String] in
 			let directories = try BaseDirectories(prefixAll: "apple-music-to-slack")
 			guard let confFile = try directories.findConfigFile("settings.toml"), let confURL = URL(filePath: confFile) else {
-				return nil
+				return []
 			}
 			let confData = try Data(contentsOf: confURL)
 			let conf = try TOMLDecoder().decode(Conf.self, from: confData)
-			return conf.slackToken
+			return conf.allSlackTokens
 		}()
-		guard let slackToken else {
-			throw SimpleError(message: "Cannot find the Slack token. You should either provide it as an argument or set the environment variable AMTS_SLACK_TOKEN, or finally create a settings.toml file in the config directory or the program.")
+		guard !slackTokens.isEmpty else {
+			throw SimpleError(message: "Cannot find any Slack token. You should either provide it as an argument or set the environment variable AMTS_SLACK_TOKEN, or finally create a settings.toml file in the config directory or the program.")
 		}
 		
 		/* Next, retrieve the current track info and the new profile status. */
@@ -59,7 +59,24 @@ struct Main : AsyncParsableCommand {
 			return logger.info("No music playing; skipping Slack profile update.", metadata: ["current-track-info": "\(currentTrackInfo)"])
 		}
 		
-		/* Finally, send the track info to Slack as a profile update. */
+		/* Finally, send the track info to each Slack workspace as a profile update.
+		 * A failure for one workspace must not prevent the others from being updated. */
+		var failureCount = 0
+		for (index, slackToken) in slackTokens.enumerated() {
+			do {
+				try await Self.updateProfile(with: content, slackToken: slackToken)
+			} catch {
+				failureCount += 1
+				/* We log the position of the token, never the token itself. */
+				logger.error("Failed to update a Slack workspace.", metadata: ["token-position": "\(index + 1)/\(slackTokens.count)", "error": "\(error)"])
+			}
+		}
+		guard failureCount == 0 else {
+			throw SimpleError(message: "Failed to update \(failureCount) of \(slackTokens.count) Slack workspace(s).")
+		}
+	}
+	
+	private static func updateProfile(with content: ProfileUpdateContent, slackToken: String) async throws {
 		var urlRequest = URLRequest(url: URL(string: "https://slack.com/api/users.profile.set")!)
 		urlRequest.httpMethod = "POST"
 		urlRequest.addValue("application/json", forHTTPHeaderField: "Content-Type")
