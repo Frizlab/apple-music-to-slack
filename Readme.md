@@ -27,14 +27,14 @@ Update your Slack status with the current song playing via the Music.app.
    echo 'slack_token = "xoxp-11111-11111-11111-111111111111"' >"$CONF_DIR/settings.toml"
    ```
 
-4. Run the binary with the env var `SLACK_SECRET_TOKEN` set to your `OAuth Access Token`.
+4. Run the binary with the env var `AMTS_SLACK_TOKEN` set to your `OAuth Access Token`.
 
    Either:
 
    - Run via shell:
 
      ```sh
-     export SLACK_SECRET_TOKEN=xoxp-11111-11111-11111-111111111111
+     export AMTS_SLACK_TOKEN=xoxp-11111-11111-11111-111111111111
      while true; do
         ./.build/release/apple-music-to-slack
         # Slack rates limit at anything less than 5 requests/second
