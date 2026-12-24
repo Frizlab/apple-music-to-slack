@@ -27,14 +27,22 @@ Update your Slack status with the current song playing via the Music.app.
    echo 'slack_token = "xoxp-11111-11111-11111-111111111111"' >"$CONF_DIR/settings.toml"
    ```
 
-4. Run the binary with the env var `SLACK_SECRET_TOKEN` set to your `OAuth Access Token`.
+   To update multiple Slack workspaces, repeat step 1 in each workspace, then list all of the tokens in `settings.toml` instead:
+
+   ```toml
+   slack_tokens = [
+     "xoxp-11111-11111-11111-111111111111",
+     "xoxp-22222-22222-22222-222222222222",
+   ]
+   ```
+
+4. Run the binary. It uses the token(s) from `settings.toml`.
 
    Either:
 
    - Run via shell:
 
      ```sh
-     export SLACK_SECRET_TOKEN=xoxp-11111-11111-11111-111111111111
      while true; do
         ./.build/release/apple-music-to-slack
         # Slack rates limit at anything less than 5 requests/second
@@ -60,6 +68,7 @@ Update your Slack status with the current song playing via the Music.app.
    through the `AMTS_SLACK_TOKEN` environment variable or
    directly using the `--slack-token` parameter (not recommended).
   The `--slack-token` parameter has the highest priority, then the environment variable is used and finally the config file.
+  Both the parameter and the environment variable accept a single token, and override all of the tokens in the config file.
 
 ## Prior Art
 
